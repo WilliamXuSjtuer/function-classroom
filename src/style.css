@@ -1922,7 +1922,7 @@ tr:last-child td {
   padding: 9px;
 }
 .student-page {
-  padding: 29px 30px 28px;
+  padding: 18px 22px 14px;
   max-width: 1600px;
   margin: auto;
 }
@@ -1930,7 +1930,7 @@ tr:last-child td {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 23px;
+  margin-bottom: 12px;
 }
 .student-title h1 {
   font-size: 25px;
@@ -1944,13 +1944,13 @@ tr:last-child td {
 .student-page > .steps {
   background: #fff;
   border: 1px solid var(--line);
-  margin-bottom: 20px;
-  padding: 15px 25px;
+  margin-bottom: 12px;
+  padding: 10px 18px;
 }
 .student-columns {
   display: grid;
-  grid-template-columns: minmax(270px, 0.78fr) minmax(390px, 1.22fr);
-  gap: 21px;
+  grid-template-columns: minmax(240px, 30%) minmax(0, 1fr);
+  gap: 14px;
   align-items: start;
 }
 .material-panel {
@@ -1958,7 +1958,6 @@ tr:last-child td {
   border: 1px solid var(--line);
   border-radius: var(--radius);
   overflow: hidden;
-  max-height: calc(100vh - 240px);
   display: flex;
   flex-direction: column;
 }
@@ -2043,36 +2042,21 @@ tr:last-child td {
   background: white;
   border: 1px solid var(--line);
   border-radius: var(--radius);
-  height: calc(100vh - 240px);
-  min-height: 520px;
+  min-width: 0;
   overflow: hidden;
 }
 .chat-heading {
   display: flex;
   align-items: center;
-  padding: 17px 23px;
+  padding: 10px 18px;
   border-bottom: 1px solid var(--line);
   gap: 12px;
   flex-shrink: 0;
 }
 .chat-heading b {
+  flex: none;
   font-size: 12px;
   display: block;
-}
-.chat-heading small {
-  font-size: 10px;
-  display: block;
-  color: #a1ac9e;
-  margin-top: 6px;
-}
-.small-label {
-  font-size: 9px;
-  letter-spacing: 0.3px;
-  background: #f6f8f2;
-  color: #9ca78d;
-  padding: 5px 8px;
-  border-radius: 5px;
-  margin-left: auto;
 }
 .buddy {
   width: 49px;
@@ -2176,13 +2160,14 @@ tr:last-child td {
 }
 .chat-welcome {
   flex: 1;
-  min-height: 270px;
+  min-height: 0;
+  overflow: auto;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  justify-content: safe center;
   text-align: center;
-  padding: 35px 20px;
+  padding: 16px 20px;
 }
 .chat-welcome h2 {
   font-size: 18px;
@@ -2346,30 +2331,23 @@ tr:last-child td {
 .exercise-banner {
   display: flex;
   align-items: center;
-  gap: 9px;
-  flex-wrap: wrap;
-  padding: 12px 20px;
-  background: #fbfaf3;
-  border-bottom: 1px solid #efecdc;
-  flex-shrink: 0;
+  min-width: 0;
+  gap: 7px;
+  padding-left: 12px;
+  border-left: 1px solid var(--line);
 }
 .exercise-banner > span {
+  flex: none;
   font-size: 9px;
   color: #b29c6e;
   background: #f5edd7;
   padding: 4px 7px;
   border-radius: 4px;
 }
-.exercise-banner b {
+.exercise-banner strong {
   font-size: 11px;
   font-weight: 550;
   color: #928c6e;
-}
-.exercise-banner small {
-  font-size: 9px;
-  color: #b0ab96;
-  flex-basis: 100%;
-  padding-left: 55px;
 }
 .composer-wrap {
   border-top: 1px solid var(--line);
@@ -2379,9 +2357,21 @@ tr:last-child td {
 }
 .math-toolbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 5px;
-  padding: 11px 0;
+  padding: 7px 0;
+}
+.math-toolbar .function-shortcut {
+  color: #375e4b;
+  font-family: Georgia, serif;
+  font-size: 15px;
+  font-style: italic;
+  justify-content: center;
+}
+.math-toolbar button:hover:enabled,
+.math-palette button:hover:enabled {
+  background: #e6eee0;
 }
 .math-toolbar button {
   border: 0;
@@ -2835,9 +2825,6 @@ tr:last-child td {
   margin-bottom: 15px;
 }
 @media (min-width: 1500px) {
-  .student-columns {
-    grid-template-columns: minmax(370px, 0.8fr) minmax(500px, 1.2fr);
-  }
   .page {
     padding-top: 40px;
   }
@@ -2891,11 +2878,11 @@ tr:last-child td {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .student-page {
-    padding: 25px 20px;
+    padding: 16px;
   }
   .student-columns {
-    grid-template-columns: minmax(235px, 0.8fr) minmax(340px, 1.2fr);
-    gap: 15px;
+    grid-template-columns: minmax(200px, 28%) minmax(0, 1fr);
+    gap: 12px;
   }
   .studio {
     grid-template-columns: 195px minmax(0, 1fr);
@@ -2927,7 +2914,7 @@ tr:last-child td {
     padding: 20px 17px;
   }
   .chat-heading {
-    padding: 17px;
+    padding: 9px 16px;
   }
   .login-story {
     padding: 40px;
@@ -3053,11 +3040,11 @@ tr:last-child td {
     font-size: 8px;
   }
   .student-columns {
-    grid-template-columns: minmax(205px, 0.7fr) minmax(320px, 1.3fr);
-    gap: 12px;
+    grid-template-columns: minmax(175px, 27%) minmax(0, 1fr);
+    gap: 10px;
   }
   .student-page {
-    padding: 23px 17px;
+    padding: 14px;
   }
   .student-title h1 {
     font-size: 22px;
@@ -3084,13 +3071,6 @@ tr:last-child td {
   .material-body > .rich {
     font-size: 12px;
   }
-  .material-panel {
-    max-height: calc(100vh - 215px);
-  }
-  .chat-panel {
-    height: calc(100vh - 215px);
-    min-height: 550px;
-  }
   .panel-heading {
     padding: 18px 16px;
   }
@@ -3109,12 +3089,6 @@ tr:last-child td {
   }
   .composer-wrap {
     padding: 0 12px 12px;
-  }
-  .small-label {
-    display: none;
-  }
-  .chat-heading small {
-    font-size: 9px;
   }
   .studio {
     grid-template-columns: 160px minmax(0, 1fr);
@@ -3348,8 +3322,9 @@ tr:last-child td {
   }
   .chat-panel {
     width: 100%;
-    height: calc(100vh - 185px);
-    min-height: 600px;
+    height: calc(100vh - 36px);
+    height: calc(100dvh - 36px);
+    min-height: 420px;
   }
   .student-title h1 {
     font-size: 21px;
@@ -3381,9 +3356,6 @@ tr:last-child td {
   }
   .step > svg {
     display: none;
-  }
-  .chat-heading small {
-    font-size: 10px;
   }
   .bubble .rich {
     font-size: 14px;
@@ -3658,9 +3630,6 @@ tr:last-child td {
   .chat-heading {
     padding: 17px 15px;
   }
-  .chat-heading small {
-    font-size: 9px;
-  }
   .math-toolbar {
     gap: 4px;
   }
@@ -3770,8 +3739,7 @@ tr:last-child td {
     flex-wrap: wrap;
   }
   .student-page .bubble .rich,
-  .student-page .material-body > .rich,
-  .student-page .composer textarea {
+  .student-page .material-body > .rich {
     font-size: 15px;
   }
   .student-page .chat-heading b {
@@ -3783,9 +3751,115 @@ tr:last-child td {
   .student-page .steps {
     gap: 10px;
   }
-  .student-page .step {
-    flex-basis: 40%;
+}
+@media (any-pointer: coarse) {
+  .student-page .composer textarea {
+    font-size: 16px;
   }
+}
+@media (min-width: 761px) {
+  .workspace:has(> .student-page) {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    height: 100dvh;
+  }
+  .workspace:has(> .student-page) > :not(.student-page) {
+    flex-shrink: 0;
+  }
+  .student-page {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    flex: 1;
+    min-height: 0;
+  }
+  .student-columns {
+    flex: 1;
+    min-height: 350px;
+    grid-template-rows: minmax(0, 1fr);
+  }
+  .material-panel {
+    max-height: 100%;
+  }
+  .chat-panel {
+    height: 100%;
+  }
+  .student-columns.material-collapsed {
+    grid-template-columns: 48px minmax(0, 1fr);
+  }
+  .material-collapsed .panel-heading {
+    flex-direction: column;
+    padding: 12px 0;
+  }
+  .material-collapsed .panel-heading b {
+    flex: none;
+    writing-mode: vertical-rl;
+    white-space: nowrap;
+    letter-spacing: 2px;
+  }
+  .material-collapsed .panel-heading > svg:last-child {
+    transform: rotate(-90deg);
+  }
+}
+.dismiss-keyboard {
+  display: none;
+}
+.chat-panel[data-keyboard] {
+  position: fixed;
+  z-index: 21;
+  inset: var(--chat-visible-top, 0px) 0 auto;
+  width: 100%;
+  height: var(--chat-visible-height, 100dvh);
+  min-height: 0;
+  border-radius: 0;
+  padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+}
+.chat-panel[data-keyboard] .dismiss-keyboard {
+  display: inline-flex;
+  flex: none;
+  margin-left: auto;
+  min-height: 36px;
+}
+.chat-panel[data-keyboard] .chat-heading {
+  padding: 3px 14px;
+}
+.chat-panel[data-keyboard] .judgment-switch small,
+.chat-panel[data-keyboard] .composer-hint {
+  display: none;
+}
+.chat-panel[data-keyboard] .conversation {
+  padding-block: 10px;
+  overscroll-behavior: contain;
+}
+.chat-panel[data-keyboard] .composer-wrap {
+  display: flex;
+  flex-direction: column;
+  max-height: 55%;
+  padding: 0 12px max(6px, env(safe-area-inset-bottom));
+}
+.chat-panel[data-keyboard] .composer-tools {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.chat-panel[data-keyboard] .math-toolbar {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+}
+.chat-panel[data-keyboard] .math-toolbar button {
+  flex: none;
+}
+.chat-panel[data-keyboard] .judgment-switch {
+  padding-top: 4px;
+}
+.chat-panel[data-keyboard] .composer {
+  flex: none;
+  padding: 5px 7px;
+}
+.chat-panel[data-keyboard] textarea {
+  min-height: 44px;
+  line-height: 1.4;
 }
 .editor-fieldset {
   border: 0;

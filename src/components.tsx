@@ -210,14 +210,15 @@ export function Conversation({
   onRetry?: (id: string) => void;
   autoScroll?: boolean;
 }) {
-  const end = useRef<HTMLDivElement>(null);
+  const conversation = useRef<HTMLDivElement>(null);
   const signature = messages.map((m) => `${m.id}:${m.status}`).join("|");
   useEffect(() => {
-    if (autoScroll)
-      end.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    const pane = conversation.current;
+    if (autoScroll && pane)
+      pane.scrollTo({ top: pane.scrollHeight, behavior: "smooth" });
   }, [signature, autoScroll]);
   return (
-    <div className="conversation">
+    <div className="conversation" ref={conversation}>
       {messages.map((m) => (
         <article key={m.id} className={`message ${m.role}`}>
           {m.role === "assistant" ? (
@@ -286,7 +287,6 @@ export function Conversation({
           </div>
         </article>
       ))}
-      <div ref={end} />
     </div>
   );
 }

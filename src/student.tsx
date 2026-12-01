@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   ArrowLeft,
   ArrowRight,
@@ -43,7 +43,8 @@ export function Student({
 }) {
   const [historyId, setHistoryId] = useState<string | null>(null),
     [detail, setDetail] = useState<SessionDetail | null>(null),
-    [materialOpen, setMaterialOpen] = useState(true);
+    [materialPreference, setMaterialPreference] = useState<boolean | null>(null);
+  const materialOpen = materialPreference ?? (detail?.session.stage === "reading");
   const current = boot.sessions.find((s) => !s.endedAt) || boot.sessions[0];
   const sessionId = historyId || current?.id;
   async function load() {
@@ -51,6 +52,7 @@ export function Student({
   }
   useEffect(() => {
     setDetail(null);
+    setMaterialPreference(null);
     if (!sessionId) return;
     let live = true;
     const fetchDetail = () =>
@@ -176,7 +178,9 @@ export function Student({
         <aside className="material-panel">
           <button
             className="panel-heading"
-            onClick={() => setMaterialOpen(!materialOpen)}
+            aria-expanded={materialOpen}
+            title={materialOpen ? "收起学习材料" : "展开学习材料"}
+            onClick={() => setMaterialPreference(!materialOpen)}
           >
             <BookOpen size={18} />
             <b>今日学习材料</b>
@@ -250,22 +254,27 @@ export function Student({
             </div>
           )}
         </aside>
-        <section className="chat-panel">
+        <StudentChat>
           <div className="chat-heading">
             <Buddy size="small" />
-            <div>
-              <b>小知同学</b>
-              <small>认真听讲中，等你把知识教给我</small>
-            </div>
-            <span className="small-label">你是小老师</span>
+            <b>小知同学</b>
+            {detail.exercise && (
+              <div className="exercise-banner">
+                <span>例题 {detail.session.exerciseIndex + 1}</span>
+                <strong>{detail.exercise.title}</strong>
+              </div>
+            )}
+            <button
+              className="text-button dismiss-keyboard"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => {
+                if (document.activeElement instanceof HTMLElement)
+                  document.activeElement.blur();
+              }}
+            >
+              收起键盘 <ChevronDown size={15} />
+            </button>
           </div>
-          {detail.exercise && (
-            <div className="exercise-banner">
-              <span>例题 {detail.session.exerciseIndex + 1}</span>
-              <b>{detail.exercise.title}</b>
-              <small>请阅读小知的解答，检查每一步依据。</small>
-            </div>
-          )}
           {detail.messages.length ? (
             <Conversation
               messages={detail.messages}
@@ -300,9 +309,73 @@ export function Student({
             </div>
           )}
           <Composer detail={detail} refresh={load} notify={notify} />
-        </section>
+        </StudentChat>
       </div>
     </main>
+  );
+}
+function StudentChat({ children }: { children: ReactNode }) {
+  const panel = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const chat = panel.current;
+    if (
+      !chat ||
+      (!navigator.maxTouchPoints &&
+        !window.matchMedia("(any-pointer: coarse)").matches)
+    )
+      return;
+    const viewport = window.visualViewport;
+    let restingHeight = window.innerHeight;
+    let layoutWidth = window.innerWidth;
+    let frame = 0;
+    function fit() {
+      if (!chat) return;
+      const active = document.activeElement;
+      const editing =
+        chat.contains(active) &&
+        (active instanceof HTMLTextAreaElement ||
+          chat.hasAttribute("data-keyboard"));
+      const height = viewport?.height ?? window.innerHeight;
+      if (!editing || layoutWidth !== window.innerWidth) {
+        restingHeight = window.innerHeight;
+        layoutWidth = window.innerWidth;
+      }
+      // Some tablets shrink the layout, others pan and shrink only the visual viewport.
+      const keyboard =
+        editing &&
+        (!viewport || Math.abs(viewport.scale - 1) < 0.01) &&
+        Math.max(restingHeight, window.innerHeight) - height > 100;
+      chat.toggleAttribute("data-keyboard", keyboard);
+      if (keyboard) {
+        chat.style.setProperty("--chat-visible-height", `${height}px`);
+        chat.style.setProperty(
+          "--chat-visible-top",
+          `${viewport?.offsetTop ?? 0}px`,
+        );
+      }
+    }
+    function schedule() {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(fit);
+    }
+    chat.addEventListener("focusin", schedule);
+    chat.addEventListener("focusout", schedule);
+    window.addEventListener("resize", schedule);
+    viewport?.addEventListener("resize", schedule);
+    viewport?.addEventListener("scroll", schedule);
+    return () => {
+      cancelAnimationFrame(frame);
+      chat.removeEventListener("focusin", schedule);
+      chat.removeEventListener("focusout", schedule);
+      window.removeEventListener("resize", schedule);
+      viewport?.removeEventListener("resize", schedule);
+      viewport?.removeEventListener("scroll", schedule);
+    };
+  }, []);
+  return (
+    <section ref={panel} className="chat-panel">
+      {children}
+    </section>
   );
 }
 function Composer({
@@ -382,14 +455,14 @@ function Composer({
   };
   function insert(value: string) {
     const element = input.current;
-    if (!element) return;
+    if (!element || !enabled) return;
     const start = element.selectionStart,
       end = element.selectionEnd;
-    setText(text.slice(0, start) + value + text.slice(end));
-    requestAnimationFrame(() => {
-      element.focus();
-      element.setSelectionRange(start + value.length, start + value.length);
-    });
+    if (element.value.length - (end - start) + value.length > element.maxLength)
+      return;
+    element.setRangeText(value, start, end, "end");
+    setText(element.value);
+    element.focus({ preventScroll: true });
   }
   async function upload(image: File) {
     if (images.length >= 3) {
@@ -457,103 +530,118 @@ function Composer({
               教师尚未配置模型，当前可以阅读和查看历史。
             </div>
           )}
-          {session.stage === "judge" && (
-            <div className="judgment-switch">
-              <span>{completed ? "本题已完成" : "我的判断"}</span>
-              <button
-                className={judgment === true ? "picked" : ""}
-                onClick={() => setJudgment(true)}
-                disabled={!enabled}
-              >
-                <Check size={15} />
-                正确
-              </button>
-              <button
-                className={judgment === false ? "picked wrong" : ""}
-                onClick={() => setJudgment(false)}
-                disabled={!enabled}
-              >
-                <X size={15} />
-                有错误
-              </button>
-              <small>
-                {completed
-                  ? "等待教师切换；如需补充或修正，仍可发送"
-                  : "两种判断都需要说明理由"}
-              </small>
-            </div>
-          )}
-          <div className="math-toolbar">
-            <button
-              className={math === "sup" ? "active" : ""}
-              onClick={() => setMath(math === "sup" ? null : "sup")}
-              disabled={!enabled}
-            >
-              x² <span>上标</span>
-            </button>
-            <button
-              className={math === "sub" ? "active" : ""}
-              onClick={() => setMath(math === "sub" ? null : "sub")}
-              disabled={!enabled}
-            >
-              x₁ <span>下标</span>
-            </button>
-            <button
-              className={math === "symbol" ? "active" : ""}
-              onClick={() => setMath(math === "symbol" ? null : "symbol")}
-              disabled={!enabled}
-            >
-              ≤ <span>数学符号</span>
-            </button>
-            <i />
-            <button
-              onClick={() => file.current?.click()}
-              disabled={!enabled || uploading || images.length >= 3}
-            >
-              <ImagePlus size={16} />
-              {uploading ? "上传中…" : "手写图片"}
-            </button>
-            <input
-              ref={file}
-              type="file"
-              accept="image/png,image/jpeg,image/webp"
-              hidden
-              onChange={(e) => {
-                if (e.target.files?.[0]) upload(e.target.files[0]);
-              }}
-            />
-          </div>
-          {math && (
-            <div className="math-palette">
-              {symbols[math].map((c) => (
+          <div className="composer-tools">
+            {session.stage === "judge" && (
+              <div className="judgment-switch">
+                <span>{completed ? "本题已完成" : "我的判断"}</span>
                 <button
-                  key={c}
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => insert(c)}
+                  className={judgment === true ? "picked" : ""}
+                  onClick={() => setJudgment(true)}
                   disabled={!enabled}
                 >
-                  {c}
+                  <Check size={15} />
+                  正确
+                </button>
+                <button
+                  className={judgment === false ? "picked wrong" : ""}
+                  onClick={() => setJudgment(false)}
+                  disabled={!enabled}
+                >
+                  <X size={15} />
+                  有错误
+                </button>
+                <small>
+                  {completed
+                    ? "等待教师切换；如需补充或修正，仍可发送"
+                    : "两种判断都需要说明理由"}
+                </small>
+              </div>
+            )}
+            <div
+              className="math-toolbar"
+              onMouseDown={(e) => e.preventDefault()}
+            >
+              <button
+                className={math === "sup" ? "active" : ""}
+                onClick={() => setMath(math === "sup" ? null : "sup")}
+                disabled={!enabled}
+              >
+                x² <span>上标</span>
+              </button>
+              <button
+                className={math === "sub" ? "active" : ""}
+                onClick={() => setMath(math === "sub" ? null : "sub")}
+                disabled={!enabled}
+              >
+                x₁ <span>下标</span>
+              </button>
+              <button
+                className={math === "symbol" ? "active" : ""}
+                onClick={() => setMath(math === "symbol" ? null : "symbol")}
+                disabled={!enabled}
+              >
+                ≤ <span>数学符号</span>
+              </button>
+              {["f(x)", "f(x₀)", "f(x₁)", "f(x₂)"].map((formula) => (
+                <button
+                  key={formula}
+                  className="function-shortcut"
+                  onClick={() => insert(formula)}
+                  disabled={!enabled}
+                >
+                  {formula}
                 </button>
               ))}
+              <i />
+              <button
+                onClick={() => file.current?.click()}
+                disabled={!enabled || uploading || images.length >= 3}
+              >
+                <ImagePlus size={16} />
+                {uploading ? "上传中…" : "手写图片"}
+              </button>
+              <input
+                ref={file}
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                hidden
+                onChange={(e) => {
+                  if (e.target.files?.[0]) upload(e.target.files[0]);
+                }}
+              />
             </div>
-          )}
-          {images.length > 0 && (
-            <div className="draft-images">
-              {images.map((a) => (
-                <div key={a.id}>
-                  <img src={a.url} alt="待发送的手写图片" />
+            {math && (
+              <div className="math-palette">
+                {symbols[math].map((c) => (
                   <button
-                    aria-label={`移除${a.name}`}
-                    onClick={() =>
-                      setImages(images.filter((i) => i.id !== a.id))
-                    }
+                    key={c}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => insert(c)}
+                    disabled={!enabled}
                   >
-                    <X size={12} />
+                    {c}
                   </button>
-                </div>
-              ))}
-            </div>
-          )}
+                ))}
+              </div>
+            )}
+            {images.length > 0 && (
+              <div className="draft-images">
+                {images.map((a) => (
+                  <div key={a.id}>
+                    <img src={a.url} alt="待发送的手写图片" />
+                    <button
+                      aria-label={`移除${a.name}`}
+                      onClick={() =>
+                        setImages(images.filter((i) => i.id !== a.id))
+                      }
+                    >
+                      <X size={12} />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
           <div className="composer">
             <textarea
               ref={input}
@@ -570,7 +658,11 @@ function Composer({
               }
               disabled={!enabled}
               onKeyDown={(e) => {
-                if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+                if (
+                  !e.nativeEvent.isComposing &&
+                  e.key === "Enter" &&
+                  (e.metaKey || e.ctrlKey)
+                ) {
                   e.preventDefault();
                   if (
                     enabled &&
