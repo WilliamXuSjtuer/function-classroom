@@ -15,6 +15,7 @@ export class Store {
       CREATE TABLE IF NOT EXISTS classes(id TEXT PRIMARY KEY,name TEXT NOT NULL,teacher_id TEXT NOT NULL REFERENCES users(id),created_at TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS auth_sessions(token TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id),expires INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS lessons(id TEXT PRIMARY KEY,content TEXT NOT NULL,revision INTEGER NOT NULL DEFAULT 1,updated_at TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS lesson_updates(id TEXT PRIMARY KEY);
       CREATE TABLE IF NOT EXISTS sessions(id TEXT PRIMARY KEY,class_id TEXT NOT NULL REFERENCES classes(id),lesson_id TEXT NOT NULL REFERENCES lessons(id),snapshot TEXT NOT NULL,stage TEXT NOT NULL,mode TEXT NOT NULL,parent_id TEXT REFERENCES sessions(id),exercise_index INTEGER NOT NULL DEFAULT 0,revision INTEGER NOT NULL DEFAULT 1,created_at TEXT NOT NULL,ended_at TEXT);
       CREATE UNIQUE INDEX IF NOT EXISTS one_open_session ON sessions(class_id) WHERE ended_at IS NULL;
       CREATE TABLE IF NOT EXISTS participants(session_id TEXT NOT NULL REFERENCES sessions(id),user_id TEXT NOT NULL REFERENCES users(id),explain_status TEXT NOT NULL DEFAULT 'not_started',checks TEXT NOT NULL DEFAULT '[]',judgments TEXT NOT NULL DEFAULT '{}',focus TEXT NOT NULL DEFAULT '{}',pending INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(session_id,user_id));

@@ -43,6 +43,8 @@ export async function createApp(config: Config, evaluator?: Evaluator) {
         JSON.stringify(valid),
         now(),
       );
+      if (valid.id === "bisection")
+        addBisectionReadingExample(store, valid.material);
       const secondExercise = valid.exercises[1];
       if (
         valid.id === "monotonicity-definition" &&
@@ -913,5 +915,34 @@ export async function createApp(config: Config, evaluator?: Evaluator) {
     });
   });
   return { app, store, service };
+}
+
+function addBisectionReadingExample(store: Store, material: string) {
+  const heading = "### 阅读小例题 · 什么时候可以停止二分？";
+  const start = material.indexOf(heading);
+  if (start === -1) return;
+  const end = material.indexOf("\n\n### ", start + heading.length);
+  const example = material.slice(start, end === -1 ? undefined : end);
+  const rule = material.slice(0, start).trimEnd().split("\n\n").at(-1)!;
+  store.tx(() => {
+    // A teacher can edit or remove the example after the first update.
+    const applied = store.run(
+      "INSERT OR IGNORE INTO lesson_updates(id) VALUES(?)",
+      "bisection-rounding-example",
+    );
+    if (!applied.changes) return;
+    store.run(
+      `UPDATE lessons
+       SET content=json_set(content, '$.material', replace(json_extract(content, '$.material'), ?, ?), '$.status', 'draft'),
+           revision=revision+1, updated_at=?
+       WHERE id='bisection' AND instr(json_extract(content, '$.material'), ?) > 0
+         AND instr(json_extract(content, '$.material'), ?) = 0`,
+      rule,
+      rule + "\n\n" + example,
+      now(),
+      rule,
+      heading,
+    );
+  });
 }
 import { submissionKind } from "./dialogue.js";
