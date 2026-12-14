@@ -887,8 +887,16 @@ export async function createApp(config: Config, evaluator?: Evaluator) {
     teacher(req);
     res.type("pdf").sendFile(path.resolve("导学案.pdf"));
   });
+  let exporting = false;
   app.get("/api/classes/:id/export", async (req, res) => {
-    await exportClass(store, service, teacher(req), String(req.params.id), res);
+    const classroom = service.ownClass(teacher(req), String(req.params.id));
+    ensure(!exporting, 429, "已有导出任务正在进行，请稍后再试。");
+    exporting = true;
+    try {
+      await exportClass(service, classroom, res);
+    } finally {
+      exporting = false;
+    }
   });
   app.use("/api", (_req, res) =>
     res.status(404).json({ error: "接口不存在。" }),

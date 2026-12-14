@@ -36,6 +36,17 @@ export class ClassroomService {
     public config: Config,
     private evaluate: Evaluator,
   ) {}
+  // Use a separate WAL reader so that live submissions can continue while
+  // all worksheets refer to the same point in time.
+  async withReadSnapshot<T>(read: (reader: ClassroomService) => Promise<T>) {
+    const store = new Store(this.store.dir, { readOnly: true });
+    try {
+      store.db.exec("BEGIN");
+      return await read(new ClassroomService(store, this.config, this.evaluate));
+    } finally {
+      store.close();
+    }
+  }
   ownClass(user: User, classId: string) {
     const c = this.store.get("SELECT * FROM classes WHERE id=?", classId);
     ensure(
@@ -122,8 +133,8 @@ export class ClassroomService {
   }
   participants(sessionId: string): Participant[] {
     const latest = new Map<string, Map<string, string>>();
-    for (const m of this.store.all(
-      "SELECT user_id,stage,exercise_index,status,evaluation,submission FROM messages WHERE session_id=? AND role='student' ORDER BY created_at,rowid",
+    for (const m of this.store.iterate(
+      "SELECT user_id,stage,exercise_index,status,evaluation,submission FROM messages WHERE session_id=? AND role='student' ORDER BY user_id,created_at,rowid",
       sessionId,
     )) {
       // Acknowledging a completed task is not another learning evaluation.

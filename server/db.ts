@@ -6,9 +6,15 @@ export const id = () => randomUUID();
 export const now = () => new Date().toISOString();
 export class Store {
   db: DatabaseSync;
-  constructor(public dir: string) {
-    mkdirSync(path.join(dir, "uploads"), { recursive: true });
-    this.db = new DatabaseSync(path.join(dir, "classroom.sqlite"));
+  constructor(
+    public dir: string,
+    { readOnly = false } = {},
+  ) {
+    if (!readOnly) mkdirSync(path.join(dir, "uploads"), { recursive: true });
+    this.db = new DatabaseSync(path.join(dir, "classroom.sqlite"), {
+      readOnly,
+    });
+    if (readOnly) return;
     this.db
       .exec(`PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000;
       CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY,username TEXT UNIQUE NOT NULL,name TEXT NOT NULL,role TEXT NOT NULL,password TEXT NOT NULL,class_id TEXT,created_at TEXT NOT NULL);
@@ -39,6 +45,9 @@ export class Store {
   }
   all<T = any>(sql: string, ...args: SQLInputValue[]): T[] {
     return this.db.prepare(sql).all(...args) as T[];
+  }
+  iterate<T = any>(sql: string, ...args: SQLInputValue[]) {
+    return this.db.prepare(sql).iterate(...args) as Iterable<T>;
   }
   run(sql: string, ...args: SQLInputValue[]) {
     return this.db.prepare(sql).run(...args);

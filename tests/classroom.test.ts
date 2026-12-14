@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
+import { setTimeout as delay } from "node:timers/promises";
 import ExcelJS from "exceljs";
 import unzipper from "unzipper";
 import sharp from "sharp";
@@ -316,6 +317,55 @@ test("幂等提交、跨学生图片隔离和真实导出附件", async () => {
   } finally {
     await f.close();
   }
+});
+test("整班导出期间仍能访问课堂，重复请求被拒绝，取消后可以重新导出", async (t) => {
+  const f = await fixture();
+  t.after(f.close);
+  const c = await f.classroom(1);
+  const s = await f.open(c.id);
+  f.store.run(
+    `WITH RECURSIVE turns(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM turns WHERE n<1000)
+     INSERT INTO messages(id,session_id,user_id,role,body,stage,created_at)
+     SELECT 'turn-'||n,session_id,user_id,'student','模拟讲解'||n,'explain',datetime('now')
+     FROM participants,turns WHERE session_id=?`,
+    s.id,
+  );
+  const download = () =>
+    fetch(`${f.base}/api/classes/${c.id}/export`, {
+      headers: { Cookie: f.teacher },
+    });
+  const first = await download();
+  assert.equal(first.status, 200);
+  try {
+    const duplicate = await download();
+    assert.equal(duplicate.status, 429);
+    assert.match((await duplicate.json()).error, /导出/);
+    assert.deepEqual(await f.request("GET", "/health"), { ok: true });
+  } finally {
+    await first.body!.cancel();
+  }
+  let retry = await download();
+  for (let i = 0; retry.status === 429 && i < 50; i++) {
+    await retry.body!.cancel();
+    await delay(10);
+    retry = await download();
+  }
+  assert.equal(retry.status, 200);
+  f.store.run("UPDATE messages SET body='导出后更新' WHERE id='turn-1000'");
+  f.store.run("UPDATE participants SET pending=1 WHERE session_id=?", s.id);
+  const zip = await unzipper.Open.buffer(
+    Buffer.from(await retry.arrayBuffer()),
+  );
+  const workbook = new ExcelJS.Workbook();
+  await workbook.xlsx.load(
+    await zip.files.find((x) => x.path === "课堂过程记录.xlsx")!.buffer(),
+  );
+  const sheet = workbook.getWorksheet("原始对话")!;
+  assert.equal(sheet.rowCount, 1001);
+  assert.equal(sheet.getCell("O1001").value, "模拟讲解1000");
+  assert.equal(workbook.getWorksheet("任务表现")!.getCell("I2").value, "否");
+  assert.equal(sheet.views[0].state, "frozen");
+  assert.equal(sheet.autoFilter, "A1:U1");
 });
 test("阶段切换保留待补，迟到的模型评价不覆盖新阶段", async () => {
   let release!: () => void;

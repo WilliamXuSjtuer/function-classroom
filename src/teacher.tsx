@@ -159,6 +159,7 @@ export function Teacher({ boot, refresh, page, setPage, notify }: Props) {
         />
       ) : page === "history" ? (
         <Records
+          key={activeClass.id}
           sessions={sessions}
           classroom={activeClass}
           notify={notify}
@@ -1268,20 +1269,82 @@ function Records({
     [makeup, setMakeup] = useState(false);
   const session = sessions.find((s) => s.id === selected) || sessions[0];
   const { detail } = useDetail(session?.id, student, notify);
+  const download = useRef<AbortController | null>(null);
+  const [progress, setProgress] = useState("");
+  const [exportNotice, setExportNotice] = useState("");
+  useEffect(() => () => download.current?.abort(), []);
   async function exportData() {
+    if (download.current) return;
+    const controller = new AbortController();
+    download.current = controller;
     setBusy(true);
+    setExportNotice("");
+    setProgress("正在准备导出…");
+    let timer: number | undefined;
+    const resetTimeout = () => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => controller.abort("timeout"), 90_000);
+    };
+    resetTimeout();
     try {
-      const response = await fetch(`/api/classes/${classroom.id}/export`);
-      if (!response.ok) throw Error((await response.json()).error);
-      const url = URL.createObjectURL(await response.blob());
+      const response = await fetch(`/api/classes/${classroom.id}/export`, {
+        signal: controller.signal,
+      });
+      if (!response.ok) {
+        if (response.status === 401)
+          window.dispatchEvent(new Event("auth-expired"));
+        const data = await response.json().catch(() => null);
+        throw Error(data?.error || "导出服务暂不可用，请稍后重试。");
+      }
+      if (
+        !response.body ||
+        !response.headers.get("content-type")?.includes("zip")
+      )
+        throw Error("没有收到导出文件，请刷新页面后重试。");
+      let bytes = 0;
+      let nextUpdate = 0;
+      const stream = response.body.pipeThrough(
+        new TransformStream<Uint8Array, Uint8Array>({
+          transform(chunk, sink) {
+            resetTimeout();
+            bytes += chunk.length;
+            if (performance.now() >= nextUpdate) {
+              const size =
+                bytes < 1048576
+                  ? `${Math.ceil(bytes / 1024)} KB`
+                  : `${(bytes / 1048576).toFixed(1)} MB`;
+              setProgress(`正在导出，已接收 ${size}`);
+              nextUpdate = performance.now() + 250;
+            }
+            sink.enqueue(chunk);
+          },
+        }),
+      );
+      const blob = await new Response(stream, {
+        headers: { "Content-Type": "application/zip" },
+      }).blob();
+      controller.signal.throwIfAborted();
+      const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
       a.download = `${classroom.name}-课堂过程记录.zip`;
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 5000);
+      setExportNotice("课堂记录已生成，请在浏览器下载列表中查看。");
     } catch (e) {
-      notify((e as Error).message);
+      if (controller.signal.reason === "timeout")
+        notify("长时间未收到数据，导出已停止。请稍后重试。");
+      else if (controller.signal.aborted) setExportNotice("已取消导出。");
+      else
+        notify(
+          e instanceof TypeError
+            ? "导出连接中断，请稍后重试。"
+            : (e as Error).message,
+        );
     } finally {
+      window.clearTimeout(timer);
+      download.current = null;
+      setProgress("");
       setBusy(false);
     }
   }
@@ -1290,18 +1353,27 @@ function Records({
       <div className="records-toolbar">
         <div>
           <h2>课堂档案</h2>
-          <p className="muted small">
-            Excel 原始记录、任务表现、评价依据，以及图片附件。
+          <p className="muted small" role="status">
+            {progress ||
+              exportNotice ||
+              "Excel 原始记录、任务表现、评价依据，以及图片附件。"}
           </p>
         </div>
-        <button
-          className="button primary"
-          disabled={busy || !sessions.length}
-          onClick={exportData}
-        >
-          <Download size={16} />
-          {busy ? "正在处理…" : "导出本班数据"}
-        </button>
+        {progress ? (
+          <button className="button" onClick={() => download.current?.abort()}>
+            <X size={16} />
+            取消导出
+          </button>
+        ) : (
+          <button
+            className="button primary"
+            disabled={busy || !sessions.length}
+            onClick={exportData}
+          >
+            <Download size={16} />
+            导出本班数据
+          </button>
+        )}
       </div>
       {session ? (
         <>
